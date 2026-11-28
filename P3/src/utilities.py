@@ -384,3 +384,27 @@ def train_neural_network(X, y, layers, activation_funcs, activation_ders,
         "best_epoch": best_epoch,
         "best_val_ce": best_val_ce,
     }
+
+def get_best_metrics(result):
+    """Return metrics at the epoch with minimum validation CE."""
+
+    best_epoch = result["best_epoch"]
+
+    if best_epoch is None:
+        best_epoch = int(np.argmin(result["val_cost_history"]))
+
+    return {
+        "epoch": best_epoch,
+        "train_ce": result["cost_history"][best_epoch],
+        "val_ce": result["val_cost_history"][best_epoch],
+        "train_acc": result["accuracy_history"][best_epoch],
+        "val_acc": result["val_accuracy_history"][best_epoch]
+    }
+
+def selection_key(item):
+    """Rank configurations by accuracy at the best-CE epoch."""
+
+    result = item[1]
+    metrics = get_best_metrics(result)
+
+    return (-metrics["val_acc"], metrics["val_ce"])

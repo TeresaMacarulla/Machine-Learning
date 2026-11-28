@@ -55,17 +55,24 @@ def plt_activation_architecture_heatmaps(results, plots_dir):
 
     architectures = list(results.keys())
     activations = ["sigmoid", "relu", "leaky_relu"]
+
+    # Validation accuracy at best CE epoch
     val_accuracy = np.array([
         [
-            100 * results[arch][act]["val_accuracy_history"][-1]
+            100 * results[arch][act]["val_accuracy_history"][
+                results[arch][act]["best_epoch"]
+            ]
             for act in activations
         ]
         for arch in architectures
     ])
 
+    # Validation cross-entropy at best CE epoch
     val_ce = np.array([
         [
-            results[arch][act]["val_cost_history"][-1]
+            results[arch][act]["val_cost_history"][
+                results[arch][act]["best_epoch"]
+            ]
             for act in activations
         ]
         for arch in architectures

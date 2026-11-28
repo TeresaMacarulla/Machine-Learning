@@ -20,7 +20,9 @@ from utilities import (
     leaky_relu,
     leaky_relu_derivative,
     softmax,
-    train_neural_network
+    train_neural_network,
+    get_best_metrics,
+    selection_key
     )
 
 from plot_generator import (
@@ -95,7 +97,7 @@ print()
 if number == 0:
 
     # ============================================================
-    # Custom vs. Scikit-learn multinomial logistic regression
+    # PART 0: Custom vs. Scikit-learn multinomial logistic regression
     # ============================================================
 
     # Custom logistic regression
@@ -208,13 +210,13 @@ if number == 0:
 if number == 1:
 
     # ============================================================
-    # Apply Multinomial logistic-regression baseline and NNs
+    # PART 1: Apply Multinomial logistic-regression baseline and NNs
     # ============================================================
 
     architectures = {
-        "NN 1x50": [4761, 50, 11],
-        "NN 2x50": [4761, 50, 50, 11],
-        "NN 3x100": [4761, 100, 100, 100, 11],
+        "Logistic reg.": [4761, 11],
+        "NN 1x100": [4761, 100, 11],
+        "NN 2x100": [4761, 100, 100, 11],
     }
 
     results = {}
@@ -235,18 +237,18 @@ if number == 1:
                                     X_val=X_kilter_val, y_val=Y_kilter_val, regularization="l2", lmbda=1e-4, early_stopping_patience=5)
         results[network_name] = result
 
+    # print the results in the terminal
     for network_name, architecture in architectures.items():
         result = results[network_name]
+        metrics = get_best_metrics(result)
         print(f"\n{network_name}")
         print(f"Architecture: {architecture}")
-        print(f"Training cross-entropy: "
-            f"{result['cost_history'][-1]:.6f}")
-        print(f"Validation cross-entropy: "
-            f"{result['val_cost_history'][-1]:.6f}")
-        print(f"Training accuracy: "
-            f"{100 * result['accuracy_history'][-1]:.2f}%")
-        print(f"Validation accuracy: "
-            f"{100 * result['val_accuracy_history'][-1]:.2f}%")
+        print(f"Epochs completed: {result['epochs']}")
+        print(f"Best validation epoch: {metrics['epoch']}")
+        print(f"Training cross-entropy: {metrics['train_ce']:.6f}")
+        print(f"Validation cross-entropy: {metrics['val_ce']:.6f}")
+        print(f"Training accuracy: {100 * metrics['train_acc']:.2f}%")
+        print(f"Validation accuracy: {100 * metrics['val_acc']:.2f}%")
 
     plt_learning_curves(results, RESULTS_DIR_1, start_epoch=1)
 
@@ -268,7 +270,7 @@ if number == 1:
 if number == 2:
 
     # ============================================================
-    # Learning-rate investigation for NNs
+    # PART 2: Learning-rate investigation for NNs
     # ============================================================
 
     architectures = {
@@ -302,39 +304,39 @@ if number == 2:
         f"{'Network':<8} {'Eta':>10} "
         f"{'Train CE':>12} {'Val CE':>12} "
         f"{'Train Acc':>12} {'Val Acc':>12}"
+        f"{'Best epoch':>12}"
     )
-    print("-" * 74)
+    print("-" * 80)
 
     for network_name, rate_results in learning_rate_results.items():
         for eta, result in sorted(rate_results.items()):
+            metrics = get_best_metrics(result)
             print(
                 f"{network_name:<8} "
                 f"{eta:>10.4g} "
-                f"{result['cost_history'][-1]:>12.5f} "
-                f"{result['val_cost_history'][-1]:>12.5f} "
-                f"{100 * result['accuracy_history'][-1]:>11.2f}% "
-                f"{100 * result['val_accuracy_history'][-1]:>11.2f}%"
-                )
+                f"{metrics['train_ce']:>12.5f} "
+                f"{metrics['val_ce']:>12.5f} "
+                f"{100 * metrics['train_acc']:>11.2f}% "
+                f"{100 * metrics['val_acc']:>11.2f}%"
+                f"{metrics['epoch']:>11.2f}"
+            )
 
-    best_rates_e = {}
     for network_name, rate_results in learning_rate_results.items():
-        best_eta, best_result = min(rate_results.items(), key=lambda item: (-item[1]["val_accuracy_history"][-1], item[1]["val_cost_history"][-1]))
-        best_rates_e[network_name] = {
-            "eta": best_eta,
-            "result": best_result
-        }
+        best_eta, best_result = min(rate_results.items(), key=selection_key)
+        best_metrics = get_best_metrics(best_result)
         print(
             f"\n{network_name} - Best learning rate: {best_eta:g}"
+            f"\nBest validation epoch: {best_metrics['epoch']}"
             f"\nValidation accuracy: "
-            f"{100 * best_result['val_accuracy_history'][-1]:.2f}%"
+            f"{100 * best_metrics['val_acc']:.2f}%"
             f"\nValidation cross-entropy: "
-            f"{best_result['val_cost_history'][-1]:.6f}"
+            f"{best_metrics['val_ce']:.6f}"
         )
 
 if number == 3:
 
     # ============================================================
-    # Inverse time Learning-rate investigation for NNs: Changing the decay scale
+    # PART 3: Inverse time Learning-rate investigation for NNs: Changing the decay scale
     # ============================================================
 
     architectures = {
@@ -363,7 +365,7 @@ if number == 3:
                                     optimizer="adam", batch_size=128, n_epochs=40, schedule="inverse_time", decay_scale=eta, seed=2026,
                                     X_val=X_kilter_val, y_val=Y_kilter_val, regularization="l2", lmbda=1e-4, early_stopping_patience=5)
             if network_name == "NN 2x100":
-                result = train_neural_network(X_kilter_train, Y_kilter_train, layers, activations, activation_ders, eta0=0.001,
+                result = train_neural_network(X_kilter_train, Y_kilter_train, layers, activations, activation_ders, eta0=0.003,
                                     optimizer="adam", batch_size=128, n_epochs=40, schedule="inverse_time", decay_scale=eta, seed=2026,
                                     X_val=X_kilter_val, y_val=Y_kilter_val, regularization="l2", lmbda=1e-4, early_stopping_patience=5)
                 
@@ -375,39 +377,39 @@ if number == 3:
         f"{'Network':<8} {'Decay scale':>10} "
         f"{'Train CE':>12} {'Val CE':>12} "
         f"{'Train Acc':>12} {'Val Acc':>12}"
+        f"{'Best epoch':>12}"
     )
-    print("-" * 74)
-
+    print("-" * 80)
+  
     for network_name, rate_results in decay_scale_results.items():
         for eta, result in sorted(rate_results.items()):
+            metrics = get_best_metrics(result)
             print(
                 f"{network_name:<8} "
                 f"{eta:>10.4g} "
-                f"{result['cost_history'][-1]:>12.5f} "
-                f"{result['val_cost_history'][-1]:>12.5f} "
-                f"{100 * result['accuracy_history'][-1]:>11.2f}% "
-                f"{100 * result['val_accuracy_history'][-1]:>11.2f}%"
-                )
+                f"{metrics['train_ce']:>12.5f} "
+                f"{metrics['val_ce']:>12.5f} "
+                f"{100 * metrics['train_acc']:>11.2f}% "
+                f"{100 * metrics['val_acc']:>11.2f}%"
+                f"{metrics['epoch']:>11.2f}"
+            )
 
-    best_rates_e = {}
     for network_name, rate_results in decay_scale_results.items():
-        best_eta, best_result = min(rate_results.items(), key=lambda item: (-item[1]["val_accuracy_history"][-1], item[1]["val_cost_history"][-1]))
-        best_rates_e[network_name] = {
-            "decay": best_eta,
-            "result": best_result
-        }
+        best_eta, best_result = min(rate_results.items(), key=selection_key)
+        best_metrics = get_best_metrics(best_result)
         print(
             f"\n{network_name} - Best decay scale: {best_eta:g}"
+            f"\nBest validation epoch: {best_metrics['epoch']}"
             f"\nValidation accuracy: "
-            f"{100 * best_result['val_accuracy_history'][-1]:.2f}%"
+            f"{100 * best_metrics['val_acc']:.2f}%"
             f"\nValidation cross-entropy: "
-            f"{best_result['val_cost_history'][-1]:.6f}"
+            f"{best_metrics['val_ce']:.6f}"
         )
 
 if number == 4:
             
 # ============================================================
-# Activation functions
+# PART 4: Activation functions
 # ============================================================
 
     architectures = {
@@ -442,7 +444,7 @@ if number == 4:
                                     optimizer="adam", batch_size=128, n_epochs=40, schedule="constant", seed=2026,
                                     X_val=X_kilter_val, y_val=Y_kilter_val, regularization="l2", lmbda=1e-4, early_stopping_patience=5)
             if arch_name == "NN 2x100":
-                result = train_neural_network(X_kilter_train, Y_kilter_train, layers, activations, activation_ders, eta0=0.001,
+                result = train_neural_network(X_kilter_train, Y_kilter_train, layers, activations, activation_ders, eta0=0.003,
                                     optimizer="adam", batch_size=128, n_epochs=40, schedule="constant", seed=2026,
                                     X_val=X_kilter_val, y_val=Y_kilter_val, regularization="l2", lmbda=1e-4, early_stopping_patience=5)
             activation_arch_results[arch_name][activation_name] = result
@@ -460,11 +462,12 @@ if number == 4:
     for arch_name, activation_results in activation_arch_results.items():
 
         for activation_name, result in activation_results.items():
-            train_ce = result["cost_history"][-1]
-            val_ce = result["val_cost_history"][-1]
-            train_acc = result["accuracy_history"][-1]
-            val_acc = result["val_accuracy_history"][-1]
-            best_ce_epoch = int(np.argmin(result["val_cost_history"]))
+            metrics = get_best_metrics(result)
+            train_ce = metrics["train_ce"]
+            val_ce = metrics["val_ce"]
+            train_acc = metrics["train_acc"]
+            val_acc = metrics["val_acc"]
+            best_ce_epoch = metrics["epoch"]
             print(
                 f"{arch_name:<13} "
                 f"{activation_name:<12} "
@@ -483,21 +486,16 @@ if number == 4:
 
         best_activation, best_result = min(
             activation_results.items(),
-            key=lambda item: (
-                -item[1]["val_accuracy_history"][-1],
-                item[1]["val_cost_history"][-1]
-            )
+            key=selection_key
         )
-        best_configs_e_b[arch_name] = {
-            "architecture": architectures[arch_name],
-            "activation": best_activation,
-            "result": best_result
-        }
+        best_metrics = get_best_metrics(best_result)
         print(
-            f"{arch_name}: "
-            f"Activation={best_activation}, "
-            f"Val accuracy={100 * best_result['val_accuracy_history'][-1]:.2f}%, "
-            f"Val CE={best_result['val_cost_history'][-1]:.5f}"
+            f"\n{arch_name} - Best activation function: {best_activation:g}"
+            f"\nBest validation epoch: {best_metrics['epoch']}"
+            f"\nValidation accuracy: "
+            f"{100 * best_metrics['val_acc']:.2f}%"
+            f"\nValidation cross-entropy: "
+            f"{best_metrics['val_ce']:.6f}"
         )
 
     plt_activation_architecture_heatmaps(activation_arch_results, RESULTS_DIR_4)
@@ -509,7 +507,7 @@ if number == 4:
 if number == 5:
 
     # ============================================================
-    # Change the batch size
+    # PART 5: Change the batch size
     # ============================================================
 
     architectures = {
@@ -525,8 +523,10 @@ if number == 5:
         print(f"CALCULATING {network_name}")
         batch_size_results[network_name] = {}
         n_hidden = len(architecture) - 2
-        activations = [relu] * n_hidden + [softmax]
-        activation_ders = [relu_derivative] * n_hidden + [None]
+        activations_1 = [relu] * n_hidden + [softmax]
+        activation_ders_1 = [relu_derivative] * n_hidden + [None]
+        activations_2 = [leaky_relu] * n_hidden + [softmax]
+        activation_ders_2 = [leaky_relu_derivative] * n_hidden + [None]
 
         for size in batch_sizes:
             print(f"Batch size: {size}")
@@ -534,11 +534,11 @@ if number == 5:
             layers = create_layers_batch(architecture[0], architecture[1:], seed=2026, hidden_activation="relu")
 
             if network_name == "NN 1x100":
-                result = train_neural_network(X_kilter_train, Y_kilter_train, layers, activations, activation_ders, eta0=0.003,
+                result = train_neural_network(X_kilter_train, Y_kilter_train, layers, activations_1, activation_ders_1, eta0=0.003,
                                     optimizer="adam", batch_size=size, n_epochs=40, schedule="constant", seed=2026,
                                     X_val=X_kilter_val, y_val=Y_kilter_val, regularization="l2", lmbda=1e-4, early_stopping_patience=5)
             if network_name == "NN 2x100":
-                result = train_neural_network(X_kilter_train, Y_kilter_train, layers, activations, activation_ders, eta0=0.001,
+                result = train_neural_network(X_kilter_train, Y_kilter_train, layers, activations_2, activation_ders_2, eta0=0.003,
                                     optimizer="adam", batch_size=size, n_epochs=40, schedule="constant", seed=2026,
                                     X_val=X_kilter_val, y_val=Y_kilter_val, regularization="l2", lmbda=1e-4, early_stopping_patience=5)
                 
@@ -550,39 +550,39 @@ if number == 5:
         f"{'Network':<8} {'Batch size':>10} "
         f"{'Train CE':>12} {'Val CE':>12} "
         f"{'Train Acc':>12} {'Val Acc':>12}"
+        f"{'Best epoch':>12}"
     )
-    print("-" * 74)
+    print("-" * 80)
 
     for network_name, rate_results in batch_size_results.items():
         for eta, result in sorted(rate_results.items()):
+            metrics = get_best_metrics(result)
             print(
                 f"{network_name:<8} "
                 f"{eta:>10.4g} "
-                f"{result['cost_history'][-1]:>12.5f} "
-                f"{result['val_cost_history'][-1]:>12.5f} "
-                f"{100 * result['accuracy_history'][-1]:>11.2f}% "
-                f"{100 * result['val_accuracy_history'][-1]:>11.2f}%"
-                )
+                f"{metrics['train_ce']:>12.5f} "
+                f"{metrics['val_ce']:>12.5f} "
+                f"{100 * metrics['train_acc']:>11.2f}% "
+                f"{100 * metrics['val_acc']:>11.2f}%"
+                f"{metrics['epoch']:>11.2f}"
+            )
 
-    best_rates_e = {}
     for network_name, rate_results in batch_size_results.items():
-        best_eta, best_result = min(rate_results.items(), key=lambda item: (-item[1]["val_accuracy_history"][-1], item[1]["val_cost_history"][-1]))
-        best_rates_e[network_name] = {
-            "size": best_eta,
-            "result": best_result
-        }
+        best_eta, best_result = min(rate_results.items(), key=selection_key)
+        best_metrics = get_best_metrics(best_result)
         print(
             f"\n{network_name} - Best batch size: {best_eta:g}"
+            f"\nBest validation epoch: {best_metrics['epoch']}"
             f"\nValidation accuracy: "
-            f"{100 * best_result['val_accuracy_history'][-1]:.2f}%"
+            f"{100 * best_metrics['val_acc']:.2f}%"
             f"\nValidation cross-entropy: "
-            f"{best_result['val_cost_history'][-1]:.6f}"
+            f"{best_metrics['val_ce']:.6f}"
         )
 
 if number == 6:
 
     # ============================================================
-    # Change L2 regularization
+    # PART 6: Change L2 regularization
     # ============================================================
 
     architectures = {
@@ -598,8 +598,10 @@ if number == 6:
         print(f"CALCULATING {network_name}")
         L2_reg_results[network_name] = {}
         n_hidden = len(architecture) - 2
-        activations = [relu] * n_hidden + [softmax]
-        activation_ders = [relu_derivative] * n_hidden + [None]
+        activations_1 = [relu] * n_hidden + [softmax]
+        activation_ders_1 = [relu_derivative] * n_hidden + [None]
+        activations_2 = [leaky_relu] * n_hidden + [softmax]
+        activation_ders_2 = [leaky_relu_derivative] * n_hidden + [None]
 
         for reg in L2_regs:
             print(f"L2 regularization: {reg}")
@@ -607,12 +609,12 @@ if number == 6:
             layers = create_layers_batch(architecture[0], architecture[1:], seed=2026, hidden_activation="relu")
 
             if network_name == "NN 1x100":
-                result = train_neural_network(X_kilter_train, Y_kilter_train, layers, activations, activation_ders, eta0=0.003,
-                                    optimizer="adam", batch_size=800, n_epochs=40, schedule="constant", seed=2026,
+                result = train_neural_network(X_kilter_train, Y_kilter_train, layers, activations_1, activation_ders_1, eta0=0.003,
+                                    optimizer="adam", batch_size=500, n_epochs=40, schedule="constant", seed=2026,
                                     X_val=X_kilter_val, y_val=Y_kilter_val, regularization="l2", lmbda=reg, early_stopping_patience=5)
             if network_name == "NN 2x100":
-                result = train_neural_network(X_kilter_train, Y_kilter_train, layers, activations, activation_ders, eta0=0.001,
-                                    optimizer="adam", batch_size=120, n_epochs=40, schedule="constant", seed=2026,
+                result = train_neural_network(X_kilter_train, Y_kilter_train, layers, activations_2, activation_ders_2, eta0=0.003,
+                                    optimizer="adam", batch_size=128, n_epochs=40, schedule="constant", seed=2026,
                                     X_val=X_kilter_val, y_val=Y_kilter_val, regularization="l2", lmbda=reg, early_stopping_patience=5)
                 
             L2_reg_results[network_name][reg] = result
@@ -620,36 +622,36 @@ if number == 6:
     # Print all six configurations
     print("\nREGULARIZATION COMPARISON")
     print(
-        f"{'Network':<8} {'L2 regularization':>10} "
+        f"{'Network':<8} {'L2 reg.':>10} "
         f"{'Train CE':>12} {'Val CE':>12} "
         f"{'Train Acc':>12} {'Val Acc':>12}"
+        f"{'Best epoch':>12}"
     )
-    print("-" * 74)
+    print("-" * 80)
 
     for network_name, rate_results in L2_reg_results.items():
         for eta, result in sorted(rate_results.items()):
+            metrics = get_best_metrics(result)
             print(
                 f"{network_name:<8} "
                 f"{eta:>10.4g} "
-                f"{result['cost_history'][-1]:>12.5f} "
-                f"{result['val_cost_history'][-1]:>12.5f} "
-                f"{100 * result['accuracy_history'][-1]:>11.2f}% "
-                f"{100 * result['val_accuracy_history'][-1]:>11.2f}%"
-                )
+                f"{metrics['train_ce']:>12.5f} "
+                f"{metrics['val_ce']:>12.5f} "
+                f"{100 * metrics['train_acc']:>11.2f}% "
+                f"{100 * metrics['val_acc']:>11.2f}%"
+                f"{metrics['epoch']:>11.2f}"
+            )
 
-    best_rates_e = {}
     for network_name, rate_results in L2_reg_results.items():
-        best_eta, best_result = min(rate_results.items(), key=lambda item: (-item[1]["val_accuracy_history"][-1], item[1]["val_cost_history"][-1]))
-        best_rates_e[network_name] = {
-            "L2 regularization": best_eta,
-            "result": best_result
-        }
+        best_eta, best_result = min(rate_results.items(), key=selection_key)
+        best_metrics = get_best_metrics(best_result)
         print(
-            f"\n{network_name} - Best batch size: {best_eta:g}"
+            f"\n{network_name} - Best L2 reg.: {best_eta:g}"
+            f"\nBest validation epoch: {best_metrics['epoch']}"
             f"\nValidation accuracy: "
-            f"{100 * best_result['val_accuracy_history'][-1]:.2f}%"
+            f"{100 * best_metrics['val_acc']:.2f}%"
             f"\nValidation cross-entropy: "
-            f"{best_result['val_cost_history'][-1]:.6f}"
+            f"{best_metrics['val_ce']:.6f}"
         )
 
 
