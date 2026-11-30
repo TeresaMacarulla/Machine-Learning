@@ -490,7 +490,7 @@ if number == 4:
         )
         best_metrics = get_best_metrics(best_result)
         print(
-            f"\n{arch_name} - Best activation function: {best_activation:g}"
+            f"\n{arch_name} - Best activation function: {best_activation}"
             f"\nBest validation epoch: {best_metrics['epoch']}"
             f"\nValidation accuracy: "
             f"{100 * best_metrics['val_acc']:.2f}%"
