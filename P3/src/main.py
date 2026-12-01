@@ -7,6 +7,7 @@ import numpy as np
 from sklearn.model_selection import train_test_split
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import accuracy_score, log_loss
+from sklearn.ensemble import RandomForestClassifier
 from time import perf_counter
 
 from utilities import (
@@ -39,6 +40,7 @@ RESULTS_DIR_3 = RESULTS_DIR / "part_3"
 RESULTS_DIR_4 = RESULTS_DIR / "part_4"
 RESULTS_DIR_5 = RESULTS_DIR / "part_5"
 RESULTS_DIR_6 = RESULTS_DIR / "part_6"
+RESULTS_DIR_7 = RESULTS_DIR / "part_7"
 
 # ============================================================
 # Load and prepare the dataset
@@ -90,6 +92,7 @@ print("3: Explore inverse time Learning-rates for two NN architectures.")
 print("4: Explore different activation functions for two NN architectures.")
 print("5: Explore different batch sizes for two NN architectures.")
 print("6: Explore different L2 regularization for two NN architectures.")
+print("7: Random Forest maximum-depth investigation.")
 print("-------------------------------------------------------------------------------")
 number = float(input("Choose a number: "))
 print()
@@ -654,6 +657,87 @@ if number == 6:
             f"{best_metrics['val_ce']:.6f}"
         )
 
+if number == 7:
+
+    # ============================================================
+    # PART 7: Random Forest maximum-depth investigation
+    # ============================================================
+
+    depths = [10, 20, 30, 40, 50 ,60, 70, 80, 90, 100]
+    rf_results = []
+
+    print("\nRANDOM FOREST: MAXIMUM DEPTH INVESTIGATION")
+
+    for depth in depths:
+        print(f"Training Random Forest with max_depth={depth}")
+
+        rf = RandomForestClassifier(n_estimators=30, criterion="gini", max_features="sqrt",
+                                    max_depth=depth, min_samples_leaf=5, bootstrap=True,
+                                    n_jobs=2, random_state=2026)
+
+        start_time = perf_counter()
+        rf.fit(X_kilter_train, y_kilter_train)
+        training_time = perf_counter() - start_time
+
+        # Training predictions
+        train_pred = rf.predict(X_kilter_train)
+        train_prob = rf.predict_proba(X_kilter_train)
+
+        # Validation predictions
+        val_pred = rf.predict(X_kilter_val)
+        val_prob = rf.predict_proba(X_kilter_val)
+
+        rf_results.append({
+            "depth": depth,
+            "train_acc": accuracy_score(
+                y_kilter_train, train_pred
+            ),
+            "val_acc": accuracy_score(
+                y_kilter_val, val_pred
+            ),
+            "train_ce": log_loss(
+                y_kilter_train, train_prob,
+                labels=np.arange(11)
+            ),
+            "val_ce": log_loss(
+                y_kilter_val, val_prob,
+                labels=np.arange(11)
+            ),
+            "time": training_time
+        })
+
+    # Print comparison table
+    print("\nMAXIMUM DEPTH COMPARISON")
+    print(
+        f"{'Depth':>8} "
+        f"{'Train CE':>12} {'Val CE':>12} "
+        f"{'Train Acc':>12} {'Val Acc':>12} "
+        f"{'Time (s)':>10}"
+    )
+    print("-" * 75)
+
+    for result in rf_results:
+        print(
+            f"{result['depth']:>8d} "
+            f"{result['train_ce']:>12.5f} "
+            f"{result['val_ce']:>12.5f} "
+            f"{100 * result['train_acc']:>11.2f}% "
+            f"{100 * result['val_acc']:>11.2f}% "
+            f"{result['time']:>10.2f}"
+        )
+
+    # Select by validation accuracy, CE as tie-breaker
+    best_result = min(
+        rf_results,
+        key=lambda r: (-r["val_acc"], r["val_ce"])
+    )
+
+    print(
+        f"\nBest max_depth: {best_result['depth']}"
+        f"\nValidation accuracy: "
+        f"{100 * best_result['val_acc']:.2f}%"
+        f"\nValidation CE: {best_result['val_ce']:.5f}"
+    )
 
 
 
