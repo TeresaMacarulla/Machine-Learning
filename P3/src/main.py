@@ -53,7 +53,12 @@ print("-------------------------------------------------------------------------
 print(" LOADING KILTER-BOARD DATA ")
 print("-------------------------------------------------------------------------------")
 
-X_kilter, y_kilter = load_kilter_dataset_sparse(DATA_DIR)
+# Inclination feature repetition: default 1
+INCLINATION_IMPORTANCE = 100
+X_kilter, y_kilter = load_kilter_dataset_sparse(DATA_DIR, inclination_importance=INCLINATION_IMPORTANCE)
+
+print(f"Inclination copies: {INCLINATION_IMPORTANCE}")
+print(f"Number of input features: {X_kilter.shape[1]}")
 
 print("\nDataset summary")
 print("X shape:", X_kilter.shape)
@@ -69,6 +74,7 @@ for grade, count in zip(grades, counts):
     
 # First split: 70% training, 30% validation + test
 X_kilter_train, X_temp, y_kilter_train, y_temp = train_test_split(X_kilter, y_kilter, test_size=0.30, random_state=2026, stratify=y_kilter)
+N_FEATURES = X_kilter_train.shape[1]
 
 # Second split: divide the remaining 30% equally into 15% validation and 15% test
 X_kilter_val, X_kilter_test, y_kilter_val, y_kilter_test = train_test_split(X_temp, y_temp, test_size=0.50, random_state=2026, stratify=y_temp)
@@ -93,6 +99,7 @@ print("4: Explore different activation functions for two NN architectures.")
 print("5: Explore different batch sizes for two NN architectures.")
 print("6: Explore different L2 regularization for two NN architectures.")
 print("7: Random Forest maximum-depth investigation.")
+print("8: Random Forest number of trees investigation.")
 print("-------------------------------------------------------------------------------")
 number = float(input("Choose a number: "))
 print()
@@ -106,7 +113,7 @@ if number == 0:
     # Custom logistic regression
     print("\nTraining custom logistic regression...")
 
-    architecture = [4761, 11]
+    architecture = [N_FEATURES, 11]
     layers = create_layers_batch(network_input_size=architecture[0], layer_output_sizes=architecture[1:], seed=2026)
 
     start_time = perf_counter()
@@ -217,9 +224,9 @@ if number == 1:
     # ============================================================
 
     architectures = {
-        "Logistic reg.": [4761, 11],
-        "NN 1x100": [4761, 100, 11],
-        "NN 2x100": [4761, 100, 100, 11],
+        "Logistic reg.": [N_FEATURES, 11],
+        "NN 1x100": [N_FEATURES, 100, 11],
+        "NN 2x100": [N_FEATURES, 100, 100, 11],
     }
 
     results = {}
@@ -277,8 +284,8 @@ if number == 2:
     # ============================================================
 
     architectures = {
-        "NN 1x100": [4761, 100, 11],
-        "NN 2x100": [4761, 100, 100, 11]
+        "NN 1x100": [N_FEATURES, 100, 11],
+        "NN 2x100": [N_FEATURES, 100, 100, 11]
     }
         
     learning_rates = [3e-4, 1e-3, 3e-3]
@@ -343,8 +350,8 @@ if number == 3:
     # ============================================================
 
     architectures = {
-        "NN 1x100": [4761, 100, 11],
-        "NN 2x100": [4761, 100, 100, 11]
+        "NN 1x100": [N_FEATURES, 100, 11],
+        "NN 2x100": [N_FEATURES, 100, 100, 11]
     }
         
     decay_scales = [10.0, 5.0, 1.0]
@@ -416,8 +423,8 @@ if number == 4:
 # ============================================================
 
     architectures = {
-        "NN 1x100": [4761, 100, 11],
-        "NN 2x100": [4761, 100, 100, 11]
+        "NN 1x100": [N_FEATURES, 100, 11],
+        "NN 2x100": [N_FEATURES, 100, 100, 11]
     }
 
     activation_options = {
@@ -514,8 +521,8 @@ if number == 5:
     # ============================================================
 
     architectures = {
-        "NN 1x100": [4761, 100, 11],
-        "NN 2x100": [4761, 100, 100, 11]
+        "NN 1x100": [N_FEATURES, 100, 11],
+        "NN 2x100": [N_FEATURES, 100, 100, 11]
     }
         
     batch_sizes = [120, 500, 800]
@@ -528,8 +535,8 @@ if number == 5:
         n_hidden = len(architecture) - 2
         activations_1 = [relu] * n_hidden + [softmax]
         activation_ders_1 = [relu_derivative] * n_hidden + [None]
-        activations_2 = [leaky_relu] * n_hidden + [softmax]
-        activation_ders_2 = [leaky_relu_derivative] * n_hidden + [None]
+        activations_2 = [relu] * n_hidden + [softmax]
+        activation_ders_2 = [relu_derivative] * n_hidden + [None]
 
         for size in batch_sizes:
             print(f"Batch size: {size}")
@@ -589,8 +596,8 @@ if number == 6:
     # ============================================================
 
     architectures = {
-        "NN 1x100": [4761, 100, 11],
-        "NN 2x100": [4761, 100, 100, 11]
+        "NN 1x100": [N_FEATURES, 100, 11],
+        "NN 2x100": [N_FEATURES, 100, 100, 11]
     }
         
     L2_regs = [1e-5, 1e-4, 1e-3, 1e-2]
@@ -603,8 +610,8 @@ if number == 6:
         n_hidden = len(architecture) - 2
         activations_1 = [relu] * n_hidden + [softmax]
         activation_ders_1 = [relu_derivative] * n_hidden + [None]
-        activations_2 = [leaky_relu] * n_hidden + [softmax]
-        activation_ders_2 = [leaky_relu_derivative] * n_hidden + [None]
+        activations_2 = [relu] * n_hidden + [softmax]
+        activation_ders_2 = [relu_derivative] * n_hidden + [None]
 
         for reg in L2_regs:
             print(f"L2 regularization: {reg}")
@@ -617,7 +624,7 @@ if number == 6:
                                     X_val=X_kilter_val, y_val=Y_kilter_val, regularization="l2", lmbda=reg, early_stopping_patience=5)
             if network_name == "NN 2x100":
                 result = train_neural_network(X_kilter_train, Y_kilter_train, layers, activations_2, activation_ders_2, eta0=0.003,
-                                    optimizer="adam", batch_size=128, n_epochs=40, schedule="constant", seed=2026,
+                                    optimizer="adam", batch_size=500, n_epochs=40, schedule="constant", seed=2026,
                                     X_val=X_kilter_val, y_val=Y_kilter_val, regularization="l2", lmbda=reg, early_stopping_patience=5)
                 
             L2_reg_results[network_name][reg] = result
@@ -734,6 +741,88 @@ if number == 7:
 
     print(
         f"\nBest max_depth: {best_result['depth']}"
+        f"\nValidation accuracy: "
+        f"{100 * best_result['val_acc']:.2f}%"
+        f"\nValidation CE: {best_result['val_ce']:.5f}"
+    )
+
+if number == 8:
+
+    # ============================================================
+    # PART 8: Random Forest number of trees investigation
+    # ============================================================
+
+    trees = [30, 40, 50 ,60, 70, 80, 90, 100]
+    rf_results = []
+
+    print("\nRANDOM FOREST: NUMBER OF TREES INVESTIGATION")
+
+    for tree in trees:
+        print(f"Training Random Forest with n_estimators={tree}")
+
+        rf = RandomForestClassifier(n_estimators=tree, criterion="gini", max_features="sqrt",
+                                    max_depth=90, min_samples_leaf=5, bootstrap=True,
+                                    n_jobs=2, random_state=2026)
+
+        start_time = perf_counter()
+        rf.fit(X_kilter_train, y_kilter_train)
+        training_time = perf_counter() - start_time
+
+        # Training predictions
+        train_pred = rf.predict(X_kilter_train)
+        train_prob = rf.predict_proba(X_kilter_train)
+
+        # Validation predictions
+        val_pred = rf.predict(X_kilter_val)
+        val_prob = rf.predict_proba(X_kilter_val)
+
+        rf_results.append({
+            "tree": tree,
+            "train_acc": accuracy_score(
+                y_kilter_train, train_pred
+            ),
+            "val_acc": accuracy_score(
+                y_kilter_val, val_pred
+            ),
+            "train_ce": log_loss(
+                y_kilter_train, train_prob,
+                labels=np.arange(11)
+            ),
+            "val_ce": log_loss(
+                y_kilter_val, val_prob,
+                labels=np.arange(11)
+            ),
+            "time": training_time
+        })
+
+    # Print comparison table
+    print("\nNUMBER OF TREES COMPARISON")
+    print(
+        f"{'Tree':>8} "
+        f"{'Train CE':>12} {'Val CE':>12} "
+        f"{'Train Acc':>12} {'Val Acc':>12} "
+        f"{'Time (s)':>10}"
+    )
+    print("-" * 75)
+
+    for result in rf_results:
+        print(
+            f"{result['tree']:>8d} "
+            f"{result['train_ce']:>12.5f} "
+            f"{result['val_ce']:>12.5f} "
+            f"{100 * result['train_acc']:>11.2f}% "
+            f"{100 * result['val_acc']:>11.2f}% "
+            f"{result['time']:>10.2f}"
+        )
+
+    # Select by validation accuracy, CE as tie-breaker
+    best_result = min(
+        rf_results,
+        key=lambda r: (-r["val_acc"], r["val_ce"])
+    )
+
+    print(
+        f"\nBest number of trees: {best_result['tree']}"
         f"\nValidation accuracy: "
         f"{100 * best_result['val_acc']:.2f}%"
         f"\nValidation CE: {best_result['val_ce']:.5f}"

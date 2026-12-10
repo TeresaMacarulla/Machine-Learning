@@ -8,12 +8,12 @@ from scipy.sparse import csr_matrix
 # Load and prepare the dataset
 # ============================================================
 
-def load_kilter_dataset_sparse(data_dir):
+def load_kilter_dataset_sparse(data_dir, inclination_importance=1):
     """Load Kilter Board routes directly into a memory-efficient CSR matrix.
 
-    X: (N, 4761) float32; y: V3..V13 mapped to integer labels 0..10.
-    Missing-grade routes are skipped. The first 4760 features are hold roles;
-    the last feature is inclination divided by 90.
+    X: (N, 4760+inclination_importance) float32; y: V3..V13 mapped to integer labels 0..10.
+    Missing-grade routes are skipped. The first 4760 features are hold roles.
+    The last n=inclination_importance features contain the same value: inclination divided by 90.
     """
 
     data_dir = Path(data_dir)
@@ -53,8 +53,12 @@ def load_kilter_dataset_sparse(data_dir):
         active = np.flatnonzero(dynamic)
         indices.extend(active.tolist())
         values.extend(dynamic[active].tolist())
-        indices.append(4760)          # Last feature: inclination
-        values.append(angle / 90.0)
+
+        # Repeat wall inclination as independent input columns
+        for i in range(inclination_importance):
+            indices.append(4760 + i)
+            values.append(angle / 90.0)
+
         indptr.append(len(indices))
         labels.append(grade - 3)
 
@@ -62,7 +66,8 @@ def load_kilter_dataset_sparse(data_dir):
         (np.asarray(values, dtype=np.float32),
          np.asarray(indices, dtype=np.int32),
          np.asarray(indptr, dtype=np.int32)),
-        shape=(len(labels), 4761), dtype=np.float32
+         shape=(len(labels), 4760 + inclination_importance),
+         dtype=np.float32
     )
     y = np.asarray(labels, dtype=np.int64)
     print(f"Valid climbing problems: {len(y)}", flush=True)
