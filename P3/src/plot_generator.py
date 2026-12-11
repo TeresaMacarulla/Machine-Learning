@@ -127,3 +127,40 @@ def plt_activation_architecture_heatmaps(results, plots_dir):
 
     plt.close(fig)
 
+def plt_confusion_matrix(cm, plots_dir, filename, title):
+    """Save an 11-class row-normalized confusion matrix as PDF."""
+
+    cm = np.asarray(cm, dtype=np.int64)
+    if cm.shape != (11, 11):
+        raise ValueError(
+            "Expected an 11 x 11 confusion matrix (V3 to V13)."
+        )
+
+    # Normalize each row by the number of true observations
+    row_totals = cm.sum(axis=1, keepdims=True)
+    cm_normalized = np.divide(cm, row_totals, out=np.zeros_like(cm, dtype=np.float64), where=row_totals != 0)
+    grade_labels = [f"V{k}" for k in range(3, 14)]
+
+    fig, ax = plt.subplots(figsize=(9, 8))
+
+    display = ConfusionMatrixDisplay(confusion_matrix=cm_normalized, display_labels=grade_labels)
+    display.plot(ax=ax, cmap="Blues", values_format=".2f", xticks_rotation=45,colorbar=True)
+
+    # Same color scale for NN and RF comparisons
+    display.im_.set_clim(0, 1)
+
+    for cell_text in display.text_.flat:
+        cell_text.set_fontsize(9)
+
+    ax.set_title(title)
+    ax.set_xlabel("Predicted grade")
+    ax.set_ylabel("True grade")
+
+    fig.tight_layout()
+
+    plots_dir = Path(plots_dir)
+    plots_dir.mkdir(parents=True, exist_ok=True)
+
+    fig.savefig(plots_dir / f"{filename}.pdf", bbox_inches="tight")
+
+    plt.close(fig)
